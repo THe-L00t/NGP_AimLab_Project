@@ -1,6 +1,7 @@
 ﻿#include "Server.h"
 //#include "Game/World.h"
 //#include <chrono>
+#include <mstcpip.h>   // SIO_KEEPALIVE_VALS
 #include <iostream>
 
 std::array<std::unique_ptr<Client>, MAX_PLAYERS> g_clients;
@@ -55,6 +56,10 @@ bool InitServer(uint16_t port) {
         return false;
     }
 
+    // 서버를 껐다 바로 다시 켜도 같은 포트에 bind 되게 (bind 전에 설정)
+    BOOL reuse = TRUE;
+    setsockopt(g_listenSock, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&reuse), sizeof(reuse));
+
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_ANY);
@@ -91,6 +96,13 @@ void AcceptLoop() {
         // Nagle 알고리즘을 끈다
         BOOL noDelay = TRUE;
         setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
+
+        // 상대가 말없이 사라져도 끊김으로 감지. 기본 2시간 → 5초 조용하면 1초 간격으로 확인
+        BOOL keepAlive = TRUE;
+        setsockopt(sock, SOL_SOCKET, SO_KEEPALIVE, reinterpret_cast<const char*>(&keepAlive), sizeof(keepAlive));
+        tcp_keepalive ka{ 1, 5000, 1000 };   // 켜기, 첫 확인까지(ms), 확인 간격(ms)
+        DWORD bytes = 0;
+        WSAIoctl(sock, SIO_KEEPALIVE_VALS, &ka, sizeof(ka), nullptr, 0, &bytes, nullptr, nullptr);
 
         char ip[INET_ADDRSTRLEN] = {};
         inet_ntop(AF_INET, &addr.sin_addr, ip, sizeof(ip));
