@@ -108,8 +108,10 @@ void AcceptLoop() {
         inet_ntop(AF_INET, &addr.sin_addr, ip, sizeof(ip));
         const int port = ntohs(addr.sin_port);
 
-        // 빈 자리에 넣는다
+        // 빈 자리에 넣고 수신 스레드도 잠금 안에서 시작한다
+        // (목록에 넣은 Client는 GameLoop의 RemoveClient도 만지므로 잠금 밖에서 고치지 않는다)
         Client* client = nullptr;
+        int slot = -1;
         clientsMutex.lock();
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             if (g_clients[i]) continue;
@@ -118,6 +120,8 @@ void AcceptLoop() {
             g_clients[i]->slot = i;
             g_clients[i]->id = ++g_lastClientId;
             client = g_clients[i].get();
+            client->thread = std::thread(ClientThread, client);
+            slot = i;
             break;
         }
         clientsMutex.unlock();
@@ -138,7 +142,6 @@ void AcceptLoop() {
             continue;
         }
 
-        std::cout << "[접속] " << ip << ":" << port << " → 자리 " << client->slot << "\n";
-        client->thread = std::thread(ClientThread, client);
+        std::cout << "[접속] " << ip << ":" << port << " → 자리 " << slot << "\n";
     }
 }
