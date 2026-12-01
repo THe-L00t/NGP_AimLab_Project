@@ -34,6 +34,8 @@ public:
 
     // ---- 안병규 (NetSend.cpp) ----
     void SendAim(float yaw, float pitch);
+    void SendFire(float yaw, float pitch);
+    void SendTrigger(bool held, float yaw, float pitch);
 
 private:
     std::string nickname_;
@@ -68,6 +70,7 @@ private:
 
     // ---- 안병규 ----
     bool SendLogin();
+    bool SendToServer(const char* data, int size);
     std::chrono::steady_clock::time_point nextAimSend_{};
     float lastAimYaw_ = 0.0f;
     float lastAimPitch_ = 0.0f;

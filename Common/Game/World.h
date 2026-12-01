@@ -12,6 +12,8 @@ public:
         float yaw = 0.0f;
         float pitch = 0.0f;
         bool triggerHeld = false;
+        int hits = 0;
+        int roundHits[cfg::kRoundCount]{};
     };
 
     struct Target {
@@ -19,6 +21,7 @@ public:
         glm::vec3 vel{ 0.0f };
         float radius = cfg::kTargetRadius;
         float progress = 0.0f;    // Tracking 연속 조준 시간(초)
+        float playerProgress[3]{};
     };
 
     struct Boss {
@@ -47,6 +50,7 @@ public:
     void start();
     void setAim(float yawDeg, float pitchDeg);
     void fire();
+    void fire(int slot);
     void setTrigger(bool held);
     void setAim(int slot, float yawDeg, float pitchDeg);
     void setTrigger(int slot, bool held);
@@ -64,6 +68,9 @@ public:
     const Boss& boss() const { return boss_; }
     const PlayerInput* playerInput(int slot) const;
     int score() const { return score_; }
+    int playerScore(int slot) const;
+    float contribution(int slot) const;
+    int mvpSlot() const;
     int roundScore(int round) const { return roundScore_[round]; }
     int roundGoal() const { return roundGoal_; }   // Boss는 0
     bool roundCleared() const;
@@ -98,15 +105,15 @@ private:
     Target makeTrackingTarget();
     void updateTracking(float dt);
     void updateBoss(float dt);
-    void hitBoss(const glm::vec3& point);
+    void hitBoss(const glm::vec3& point, int slot);
     void teleportBoss();
     int bossStage(int hp) const;
     void raiseShield();
     void breakShield();
 
     // 보조
-    glm::vec3 aimDirection() const;
-    void credit();
+    glm::vec3 aimDirection(int slot = kLocalSlot) const;
+    void credit(int slot = kLocalSlot);
     int pickTarget(const glm::vec3& origin, const glm::vec3& dir) const;   // 가장 가까운 표적
     glm::vec3 randomFreePosition(const Bounds& b, float minDistance, int ignoreIndex);
     glm::vec3 randomIn(const Bounds& b);
@@ -121,6 +128,7 @@ private:
     Phase phase_ = Phase::Title;
     float phaseTime_ = 0.0f;
     int roundIndex_ = 0;
+    int roundPlayers_ = 1;
 
     static constexpr int kMaxPlayers = 3;
     static constexpr int kLocalSlot = 0;   // 1인 모드 자리
@@ -129,6 +137,7 @@ private:
     PlayerInput playerInputs_[kMaxPlayers]{};
     bool playerJoined_[kMaxPlayers]{};
     bool playerReady_[kMaxPlayers]{};
+    int departedScores_[kMaxPlayers]{};
 
     std::vector<Target> targets_;
     Boss boss_;

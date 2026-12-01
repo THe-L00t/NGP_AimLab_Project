@@ -35,6 +35,7 @@ bool World::leavePlayer(int slot) {
     }
     setReady(slot, false);
     setTrigger(slot, false);
+    departedScores_[slot] += playerInputs_[slot].hits;
     playerInputs_[slot] = {};
     playerReady_[slot] = false;
     playerJoined_[slot] = false;
@@ -97,17 +98,21 @@ void World::setAim(int slot, float yawDeg, float pitchDeg) {
 }
 
 void World::fire() {
-    if (!isPlayerJoined(kLocalSlot) || phase_ != Phase::RoundPlaying) return;
+    fire(kLocalSlot);
+}
+
+void World::fire(int slot) {
+    if (!isPlayerJoined(slot) || phase_ != Phase::RoundPlaying) return;
 
     const glm::vec3 origin = aim::eyePosition();
-    const glm::vec3 dir = aimDirection();
+    const glm::vec3 dir = aimDirection(slot);
 
     switch (round()) {
     case RoundType::GridShot: {
         const int idx = pickTarget(origin, dir);
         if (idx < 0) return;
         events_.push_back({ EventKind::TargetHit, targets_[idx].pos });
-        credit();
+        credit(slot);
         // 다른 자리로 옮긴다
         Target& t = targets_[idx];
         t.pos = randomFreePosition(gridBounds(), t.radius * 3.0f, idx);
@@ -116,7 +121,7 @@ void World::fire() {
     case RoundType::Boss: {
         float t = 0.0f;
         if (boss_.alive && aim::raySphere(origin, dir, boss_.pos, boss_.radius, t)) {
-            hitBoss(origin + dir * t);
+            hitBoss(origin + dir * t, slot);
         }
         break;
     }
@@ -132,9 +137,12 @@ void World::setTrigger(bool held) {
 void World::setTrigger(int slot, bool held) {
     if (!isPlayerJoined(slot)) return;
     playerInputs_[slot].triggerHeld = held;
-    if (slot == kLocalSlot && !held) {
+    if (!held) {
         // 떼면 진행도 초기화
-        for (auto& t : targets_) t.progress = 0.0f;
+        for (auto& t : targets_) {
+            t.playerProgress[slot] = 0.0f;
+            t.progress = *std::max_element(t.playerProgress, t.playerProgress + kMaxPlayers);
+        }
     }
 }
 
@@ -188,13 +196,23 @@ void World::startMatch() {
     failedRound_ = -1;
     score_ = 0;
     for (int& s : roundScore_) s = 0;
+    for (int& points : departedScores_) points = 0;
+    for (auto& player : playerInputs_) {
+        player.hits = 0;
+        for (int& hits : player.roundHits) hits = 0;
+    }
     startRound(0);
 }
 
 void World::startRound(int index) {
     roundIndex_ = std::clamp(index, 0, cfg::kRoundCount - 1);
+    roundPlayers_ = 0;
+    for (bool joined : playerJoined_) {
+        if (joined) ++roundPlayers_;
+    }
+    roundPlayers_ = std::max(1, roundPlayers_);
     clearEntities();
-    playerInputs_[kLocalSlot].triggerHeld = false;
+    for (auto& input : playerInputs_) input.triggerHeld = false;
 
     switch (round()) {
     case RoundType::GridShot: spawnGridShot(); break;
@@ -202,8 +220,8 @@ void World::startRound(int index) {
     case RoundType::Boss:     spawnBoss(); break;
     }
 
-    roundGoal_ = round() == RoundType::GridShot ? cfg::kGridGoal
-               : round() == RoundType::Tracking ? cfg::kTrackingGoal
+    roundGoal_ = round() == RoundType::GridShot ? cfg::kGridGoal * roundPlayers_
+               : round() == RoundType::Tracking ? cfg::kTrackingGoal * roundPlayers_
                : 0;
     lastRoundCleared_ = false;
     enterPhase(Phase::RoundIntro, cfg::kRoundIntroTime);
@@ -228,7 +246,7 @@ bool World::goalReached() const {
 
 void World::resetToTitle() {
     clearEntities();
-    playerInputs_[kLocalSlot].triggerHeld = false;
+    for (auto& input : playerInputs_) input.triggerHeld = false;
     roundIndex_ = 0;
     enterPhase(Phase::Title, 0.0f);
 }
@@ -236,7 +254,7 @@ void World::resetToTitle() {
 bool World::roundFinished() const {
     if (phaseTime_ <= 0.0f) return true;
     switch (round()) {
-    case RoundType::Tracking: return trackKilled_ >= cfg::kTrackingTargets;
+    case RoundType::Tracking: return trackKilled_ >= roundGoal_;
     case RoundType::Boss:     return !boss_.alive;
     default:                  return false;
     }
@@ -252,7 +270,7 @@ void World::clearEntities() {
 // ---- 1라운드 GridShot ----
 
 void World::spawnGridShot() {
-    for (int i = 0; i < cfg::kGridTargets; ++i) {
+    for (int i = 0; i < cfg::kGridTargets + roundPlayers_ - 1; ++i) {
         Target t;
         t.radius = cfg::kTargetRadius;
         t.pos = randomFreePosition(gridBounds(), t.radius * 3.0f, -1);
@@ -279,7 +297,7 @@ World::Target World::makeTrackingTarget() {
 }
 
 void World::spawnTracking() {
-    for (int i = 0; i < cfg::kTrackingTargets; ++i) {
+    for (int i = 0; i < cfg::kTrackingTargets + roundPlayers_ - 1; ++i) {
         targets_.push_back(makeTrackingTarget());
     }
 }
@@ -300,11 +318,20 @@ void World::updateTracking(float dt) {
     }
 
     // 누르고 있을 때 조준 중인 표적
-    const int aimed = playerInputs_[kLocalSlot].triggerHeld ? pickTarget(aim::eyePosition(), aimDirection()) : -1;
+    int aimed[kMaxPlayers];
+    for (int slot = 0; slot < kMaxPlayers; ++slot) {
+        aimed[slot] = isPlayerJoined(slot) && playerInputs_[slot].triggerHeld
+            ? pickTarget(aim::eyePosition(), aimDirection(slot)) : -1;
+    }
 
     for (size_t i = 0; i < targets_.size(); ++i) {
-        if (aimed == (int)i) targets_[i].progress += dt;
-        else targets_[i].progress = 0.0f;
+        Target& target = targets_[i];
+        target.progress = 0.0f;
+        for (int slot = 0; slot < kMaxPlayers; ++slot) {
+            if (aimed[slot] == (int)i) target.playerProgress[slot] += dt;
+            else target.playerProgress[slot] = 0.0f;
+            target.progress = std::max(target.progress, target.playerProgress[slot]);
+        }
     }
 
     for (size_t i = 0; i < targets_.size();) {
@@ -313,9 +340,18 @@ void World::updateTracking(float dt) {
             continue;
         }
         events_.push_back({ EventKind::TargetKilled, targets_[i].pos });
-        credit();
+        int winner = 0;
+        for (int slot = 1; slot < kMaxPlayers; ++slot) {
+            if (targets_[i].playerProgress[slot] > targets_[i].playerProgress[winner]) winner = slot;
+        }
+        credit(winner);
         ++trackKilled_;
-        targets_.erase(targets_.begin() + i);
+        if (trackKilled_ + static_cast<int>(targets_.size()) <= roundGoal_) {
+            targets_[i] = makeTrackingTarget();
+            ++i;
+        } else {
+            targets_.erase(targets_.begin() + i);
+        }
     }
 }
 
@@ -325,7 +361,7 @@ void World::spawnBoss() {
     boss_ = Boss{};
     boss_.alive = true;
     boss_.radius = cfg::kBossRadius;
-    boss_.maxHp = cfg::kBossHp;
+    boss_.maxHp = (cfg::kBossHp * roundPlayers_ + kMaxPlayers - 1) / kMaxPlayers;
     boss_.hp = boss_.maxHp;
 
     Bounds b = bossBounds();
@@ -356,7 +392,10 @@ void World::updateBoss(float dt) {
     if (boss_.shield) {
         // 누른 채 조준하면 게이지가 찬다
         float t = 0.0f;
-        shieldTracked_ = playerInputs_[kLocalSlot].triggerHeld && aim::raySphere(aim::eyePosition(), aimDirection(), boss_.pos, boss_.radius, t);
+        for (int slot = 0; slot < kMaxPlayers; ++slot) {
+            shieldTracked_ = shieldTracked_ || (isPlayerJoined(slot) && playerInputs_[slot].triggerHeld &&
+                aim::raySphere(aim::eyePosition(), aimDirection(slot), boss_.pos, boss_.radius, t));
+        }
         if (shieldTracked_) boss_.shieldHold += dt;
         else boss_.shieldHold = std::max(0.0f, boss_.shieldHold - cfg::kBossShieldDecay * dt);
         if (boss_.shieldHold >= cfg::kBossShieldHold) breakShield();
@@ -403,12 +442,12 @@ void World::teleportBoss() {
     events_.push_back({ EventKind::BossTeleport, from });
 }
 
-void World::hitBoss(const glm::vec3& point) {
+void World::hitBoss(const glm::vec3& point, int slot) {
     if (boss_.shield) return;   // 보호막이 막는다
 
     const int stageBefore = bossStage(boss_.hp);
     --boss_.hp;
-    credit();
+    credit(slot);
     events_.push_back({ EventKind::BossHit, point });
 
     if (boss_.hp <= 0) {
@@ -428,14 +467,16 @@ void World::hitBoss(const glm::vec3& point) {
 
 // ---- 보조 ----
 
-glm::vec3 World::aimDirection() const {
-    const PlayerInput& input = playerInputs_[kLocalSlot];
+glm::vec3 World::aimDirection(int slot) const {
+    const PlayerInput& input = playerInputs_[slot];
     return aim::direction(input.yaw, input.pitch);
 }
 
-void World::credit() {
+void World::credit(int slot) {
     ++score_;
     ++roundScore_[roundIndex_];
+    ++playerInputs_[slot].hits;
+    ++playerInputs_[slot].roundHits[roundIndex_];
 }
 
 int World::pickTarget(const glm::vec3& origin, const glm::vec3& dir) const {
@@ -491,6 +532,27 @@ const World::PlayerInput* World::playerInput(int slot) const {
     return isPlayerJoined(slot) ? &playerInputs_[slot] : nullptr;
 }
 
+int World::playerScore(int slot) const {
+    return validSlot(slot) ? departedScores_[slot] + playerInputs_[slot].hits : 0;
+}
+
+float World::contribution(int slot) const {
+    return score_ > 0 ? 100.0f * static_cast<float>(playerScore(slot)) / static_cast<float>(score_) : 0.0f;
+}
+
+int World::mvpSlot() const {
+    int mvp = -1;
+    int bestScore = 0;
+    for (int slot = 0; slot < kMaxPlayers; ++slot) {
+        const int points = playerScore(slot);
+        if (points > bestScore) {
+            bestScore = points;
+            mvp = slot;
+        }
+    }
+    return mvp;
+}
+
 float World::phaseTimeLeft() const {
     return std::max(0.0f, phaseTime_);
 }
@@ -502,7 +564,7 @@ bool World::roundCleared() const {
 int World::trackingRemaining() const {
     const bool trackingActive = round() == RoundType::Tracking &&
                                 (phase_ == Phase::RoundIntro || phase_ == Phase::RoundPlaying);
-    return trackingActive ? std::max(0, cfg::kTrackingTargets - trackKilled_) : 0;
+    return trackingActive ? std::max(0, roundGoal_ - trackKilled_) : 0;
 }
 
 float World::shieldProgress() const {
