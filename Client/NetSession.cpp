@@ -12,6 +12,12 @@
 
 namespace {
 SOCKET AsSocket(uintptr_t s) { return static_cast<SOCKET>(s); }
+
+// RecvThread가 수신을 마치면 패킷 큐 끝에 넣는 끊김 표시 (PacketType에 0은 없다)
+constexpr uint8_t kRecvEnded = 0;
+
+// 접속한 뒤 입장 결과를 기다리는 시간
+constexpr auto kJoinTimeout = std::chrono::seconds(5);
 }
 
 NetSession::NetSession(std::string nickname)
@@ -26,6 +32,7 @@ void NetSession::update(float) {
     std::vector<Packet> packets;
     PopPackets(packets);   // RecvThread가 넣어 둔 패킷을 통째로 꺼낸다
     for (const Packet& packet : packets) ProcessServerPacket(packet);
+    CheckJoinTimeout();
 }
 
 // 받아 둔 사건을 화면에 넘기고 비운다 (Main)
@@ -48,8 +55,8 @@ void NetSession::ProcessServerPacket(const Packet& packet) {
             break;
         }
         std::memcpy(&result, &packet, sizeof(result));
-        if (result.slot < 0) {   // 입장 거부: 자리 없음
-            std::cout << "[입장 거부] 자리 없음\n";
+        if (result.slot < 0) {   // 입장 거부: 자리 없음·게임 중
+            std::cout << "[입장 거부] 자리가 없거나 게임 중입니다\n";
             state_ = State::Failed;
             CloseNetwork();   // 서버가 기다리지 않도록 바로 닫는다
             break;
@@ -71,6 +78,9 @@ void NetSession::ProcessServerPacket(const Packet& packet) {
     }
     case S2C_EVENTS:         // 받은 사건 반영 (이태형 11/18)
         ApplyEvents(packet);
+        break;
+    case kRecvEnded:         // 서버와 끊김 (이태형 11/23)
+        HandleDisconnect();
         break;
     default:
         std::cout << "[알 수 없는 패킷] 종류 " << int(packet.header.type) << "\n";
@@ -170,10 +180,49 @@ void NetSession::ApplyEvents(const Packet& packet) {
     }
 }
 
+// 서버와 끊김 (Main): 패킷 큐에서 끊김 표시를 꺼냈을 때 불린다
+// 입장 거부처럼 이미 끝낸 접속이면 무시한다
+void NetSession::HandleDisconnect() {
+    const State current = state_;
+    if (current != State::Connected && current != State::LoggedIn) return;
+
+    std::cout << "[끊김] 서버와 연결이 끊겼습니다\n";
+    state_ = State::Disconnected;
+    CloseNetwork();           // 소켓을 닫고 끝난 RecvThread를 join한다
+    slot_ = -1;
+    snapshot_ = Snapshot{};   // 끊긴 판의 상태는 버린다 → 화면은 대기실로 돌아간다
+}
+
+// 입장 결과 기다리기 (이태형 11/27, Main): 접속은 됐는데 결과가 오지 않으면
+// (서버 멈춤·다른 프로그램 등) Joining...에 묶이지 않게 실패로 보고 C로 다시 접속할 수 있게 한다
+void NetSession::CheckJoinTimeout() {
+    if (state_ != State::Connected) return;   // Connected 뒤로는 Main만 상태를 바꾼다
+
+    const auto now = std::chrono::steady_clock::now();
+    if (joinDeadline_ == std::chrono::steady_clock::time_point{}) {   // 이번 접속에서 처음 본 때부터 잰다
+        joinDeadline_ = now + kJoinTimeout;
+        return;
+    }
+    if (now < joinDeadline_) return;
+
+    std::cout << "[입장 실패] 입장 결과가 오지 않습니다\n";
+    state_ = State::Failed;
+    CloseNetwork();   // 늦게 오는 결과는 받지 않는다
+}
+
 bool NetSession::StartNetwork(const char* ip, uint16_t port) {
     CloseNetwork();
     aimSent_ = false;
     nextAimSend_ = {};
+
+    // 이전 접속에서 남은 것을 비운다 (재접속 이태형 11/25). 이전 RecvThread는 위 CloseNetwork에서 끝났다
+    std::vector<Packet> stale;
+    PopPackets(stale);   // 꺼내지 않은 끊김 표시가 새 접속에 처리되지 않게
+    slot_ = -1;
+    snapshot_ = Snapshot{};
+    events_.clear();
+    joinDeadline_ = {};
+
     ip_ = ip;
     port_ = port;
 
@@ -188,6 +237,18 @@ bool NetSession::StartNetwork(const char* ip, uint16_t port) {
     state_ = State::Connecting;
     recvThread_ = std::thread(&NetSession::RecvThread, this);
     return true;
+}
+
+// 재접속 (이태형 11/25, Main): 끊겼거나 입장에 실패한 뒤 처음 접속한 주소로 다시 접속한다
+// 이전 접속 정리(CloseNetwork)는 StartNetwork가 먼저 한다
+bool NetSession::Reconnect() {
+    const State current = state_;
+    if (current != State::Failed && current != State::Disconnected) return false;   // 접속·입장 중에는 하지 않는다
+    if (ip_.empty()) return false;
+
+    const std::string ip = ip_;   // StartNetwork가 ip_를 다시 채우므로 복사해 둔다
+    std::cout << "[재접속] " << ip << ":" << port_ << "\n";
+    return StartNetwork(ip.c_str(), port_);
 }
 
 void NetSession::RecvThread() {
@@ -234,6 +295,14 @@ void NetSession::RecvThread() {
     Packet packet;
     while (RecvPacket(s, packet)) {
         PushPacket(packet);
+    }
+
+    // 끊김 감지 (이태형 11/23): 서버가 닫았거나 오류. CloseNetwork로 직접 닫은 경우는 알리지 않는다
+    // 상태를 여기서 바꾸지 않고 패킷 큐 끝에 표시를 넣어, 먼저 받은 패킷(입장 거부 등)부터 처리되게 한다
+    if (!closing_) {
+        Packet ended{};
+        ended.header = { static_cast<uint16_t>(sizeof(PacketHeader)), kRecvEnded };
+        PushPacket(ended);
     }
 }
 

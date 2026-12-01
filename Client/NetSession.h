@@ -13,7 +13,8 @@
 
 class NetSession : public Session {
 public:
-    enum class State { Connecting, Connected, LoggedIn, Failed };
+    // Failed: 접속·입장 실패, Disconnected: 접속한 뒤 서버와 끊김
+    enum class State { Connecting, Connected, LoggedIn, Failed, Disconnected };
 
     explicit NetSession(std::string nickname);
     ~NetSession() override;
@@ -25,6 +26,7 @@ public:
     // ---- 이태형 (NetSession.cpp · PacketQueue.cpp) ----
     bool StartNetwork(const char* ip, uint16_t port);   // 재시도에도 사용
     void CloseNetwork();
+    bool Reconnect();   // 끊김·입장 실패 뒤 같은 주소로 다시 접속 (Main)
     bool SendReady(bool ready);
 
     State state() const { return state_; }
@@ -44,11 +46,14 @@ private:
     void ProcessServerPacket(const Packet& packet);   // 받은 패킷 하나 처리 (Main)
     void ApplySnapshot(const S2C_SnapshotPacket& p);   // 받은 스냅샷 → snapshot_ (Main)
     void ApplyEvents(const Packet& packet);            // 받은 사건 → events_ (Main)
+    void HandleDisconnect();                           // 서버와 끊김 반영 (Main)
+    void CheckJoinTimeout();                           // 입장 결과를 너무 오래 기다리면 실패 (Main)
 
     std::string ip_;
     uint16_t port_ = 0;
     bool wsaReady_ = false;
     int slot_ = -1;   // 입장 결과로 받은 내 자리 (Main만 씀)
+    std::chrono::steady_clock::time_point joinDeadline_{};   // 입장 결과를 기다리는 끝 시각, 접속마다 새로 (Main만 씀)
 
     std::atomic<uintptr_t> sock_{ ~uintptr_t(0) };  //SOCKET, ~0 = INVALID_SOCKET
     std::atomic<bool> closing_{ false };
