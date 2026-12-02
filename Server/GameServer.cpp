@@ -208,7 +208,9 @@ void BuildSnapshot(S2C_SnapshotPacket& out) {
         pd.pitch = in->pitch;
         pd.trigger = in->triggerHeld ? 1 : 0;
         pd.ready = g_world.isReady(slot) ? 1 : 0;
-        // fireCount·hits·roundHits: 안병규 플레이어별 데이터 추가 후 채운다
+        pd.hits = static_cast<uint16_t>(g_world.playerScore(slot));
+        for (int r = 0; r < ROUND_COUNT; ++r) pd.roundHits[r] = static_cast<uint16_t>(in->roundHits[r]);
+        // fireCount: World에 쏜 횟수가 없어 0
         ++joinedCount;
     }
     out.requiredPlayers = joinedCount;   // 들어온 모두가 준비해야 시작
@@ -245,7 +247,9 @@ void BuildSnapshot(S2C_SnapshotPacket& out) {
         td.vz = t.vel.z;
         td.radius = t.radius;
         td.progress = t.progress;
-        // aimedMask: 안병규 플레이어별 Tracking 진행도 추가 후 채운다
+        for (int slot = 0; slot < MAX_PLAYERS; ++slot) {
+            if (t.playerProgress[slot] > 0.0f) td.aimedMask |= static_cast<uint8_t>(1u << slot);
+        }
     }
     out.targetCount = static_cast<uint8_t>(count);
 }

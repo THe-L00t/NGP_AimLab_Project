@@ -1,6 +1,7 @@
 ﻿#include "Server.h"
 //#include "Game/World.h"
 //#include <chrono>
+#include "Net/SocketOption.h"
 #include <mstcpip.h>   // SIO_KEEPALIVE_VALS
 #include <iostream>
 
@@ -93,9 +94,8 @@ void AcceptLoop() {
             continue;
         }
 
-        // Nagle 알고리즘을 끈다
-        BOOL noDelay = TRUE;
-        setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
+        // Nagle: 테스트 설정에서만 끈다 (Net/SocketOption.h)
+        ApplyNoDelay(sock);
 
         // 상대가 말없이 사라져도 끊김으로 감지. 기본 2시간 → 5초 조용하면 1초 간격으로 확인
         BOOL keepAlive = TRUE;
