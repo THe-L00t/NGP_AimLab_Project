@@ -183,9 +183,11 @@ void NetSession::ApplyEvents(const Packet& packet) {
 
 // 서버와 끊김 (Main): 패킷 큐에서 끊김 표시를 꺼냈을 때 불린다
 // 입장 거부처럼 이미 끝낸 접속이면 무시한다
+// 입장한 뒤 전송이 먼저 실패해 Failed가 된 경우는 끊김으로 본다 (이태형 12/2): 그대로 두면 게임 화면에 멈춘다
 void NetSession::HandleDisconnect() {
     const State current = state_;
-    if (current != State::Connected && current != State::LoggedIn) return;
+    const bool sendFailedAfterJoin = current == State::Failed && slot_ >= 0;
+    if (current != State::Connected && current != State::LoggedIn && !sendFailedAfterJoin) return;
 
     std::cout << "[끊김] 서버와 연결이 끊겼습니다\n";
     state_ = State::Disconnected;
