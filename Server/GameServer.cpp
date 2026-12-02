@@ -196,7 +196,6 @@ void BuildSnapshot(S2C_SnapshotPacket& out) {
     out.failedRound = static_cast<int8_t>(g_world.failedRound());
 
     // 플레이어: 들어온 자리만 채운다
-    uint8_t joinedCount = 0;
     for (int slot = 0; slot < MAX_PLAYERS; ++slot) {
         const World::PlayerInput* in = g_world.playerInput(slot);
         if (!in) continue;
@@ -209,9 +208,8 @@ void BuildSnapshot(S2C_SnapshotPacket& out) {
         pd.trigger = in->triggerHeld ? 1 : 0;
         pd.ready = g_world.isReady(slot) ? 1 : 0;
         // fireCount·hits·roundHits: 안병규 플레이어별 데이터 추가 후 채운다
-        ++joinedCount;
     }
-    out.requiredPlayers = joinedCount;   // 들어온 모두가 준비해야 시작
+    out.requiredPlayers = MAX_PLAYERS;   // 세 명 모두 준비해야 시작
 
     // 보스
     const World::Boss& b = g_world.boss();

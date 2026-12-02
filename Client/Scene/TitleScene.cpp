@@ -82,7 +82,7 @@ void TitleScene::update(App& app, float) {
             app.world().start();
             std::cout << "게임 시작\n";
         }
-        // 네트워크 모드: 준비 전송 (안병규)
+        // 네트워크 모드의 준비/해제는 scene::handleCommonKeys에서 처리한다.
     }
 }
 
