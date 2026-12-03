@@ -1,5 +1,6 @@
 ﻿#include <winsock2.h>
 #include <ws2tcpip.h>
+#include <mstcpip.h>   // SIO_KEEPALIVE_VALS
 #include "NetSession.h"
 #include "Net/RecvPacket.h"
 #include "Net/SendPacket.h"
@@ -182,9 +183,11 @@ void NetSession::ApplyEvents(const Packet& packet) {
 
 // 서버와 끊김 (Main): 패킷 큐에서 끊김 표시를 꺼냈을 때 불린다
 // 입장 거부처럼 이미 끝낸 접속이면 무시한다
+// 입장한 뒤 전송이 먼저 실패해 Failed가 된 경우는 끊김으로 본다 (이태형 12/2): 그대로 두면 게임 화면에 멈춘다
 void NetSession::HandleDisconnect() {
     const State current = state_;
-    if (current != State::Connected && current != State::LoggedIn) return;
+    const bool sendFailedAfterJoin = current == State::Failed && slot_ >= 0;
+    if (current != State::Connected && current != State::LoggedIn && !sendFailedAfterJoin) return;
 
     std::cout << "[끊김] 서버와 연결이 끊겼습니다\n";
     state_ = State::Disconnected;
@@ -260,6 +263,13 @@ void NetSession::RecvThread() {
     }
     BOOL noDelay = TRUE;
     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
+
+    // 서버가 말없이 사라져도 끊김으로 감지 (이태형 12/2). 서버와 같은 값: 5초 조용하면 1초 간격으로 확인
+    BOOL keepAlive = TRUE;
+    setsockopt(s, SOL_SOCKET, SO_KEEPALIVE, reinterpret_cast<const char*>(&keepAlive), sizeof(keepAlive));
+    tcp_keepalive ka{ 1, 5000, 1000 };   // 켜기, 첫 확인까지(ms), 확인 간격(ms)
+    DWORD bytes = 0;
+    WSAIoctl(s, SIO_KEEPALIVE_VALS, &ka, sizeof(ka), nullptr, 0, &bytes, nullptr, nullptr);
     sock_ = static_cast<uintptr_t>(s);
     if (closing_) {   // CloseNetwork가 먼저 불렸으면 직접 닫는다
         const SOCKET mine = AsSocket(sock_.exchange(static_cast<uintptr_t>(INVALID_SOCKET)));
