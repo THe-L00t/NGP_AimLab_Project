@@ -57,6 +57,18 @@ void handleCommonKeys(App& app, bool allowSettings) {
         app.quit();
         return;
     }
+    // 대기실과 첫 카운트다운에서 R로 준비/해제한다.
+    if (in.keyPressed('r') && app.net()) {
+        NetSession& net = *app.net();
+        const Snapshot& s = net.snapshot();
+        const int slot = net.slot();
+        const bool canReady = s.phase == Phase::Title ||
+                              (s.phase == Phase::RoundIntro && s.roundIndex == 0);
+        if (net.state() == NetSession::State::LoggedIn && slot >= 0 && slot < MAX_PLAYERS &&
+            s.players[slot].joined && canReady) {
+            net.SendReady(!s.players[slot].ready);
+        }
+    }
     if (in.keyPressed('m')) {
         st.infoTimer = 3.0f;
         std::cout << "조준점: " << st.colorName() << " / " << st.shapeName() << "\n";

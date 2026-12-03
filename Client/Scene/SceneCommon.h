@@ -15,7 +15,7 @@ glm::vec3 seatEye(int slot);
 int mySlot(App& app);         // 내 자리 (1인 모드·입장 전은 0)
 glm::vec3 myEye(App& app);    // 내 자리의 눈 위치
 
-// Q 종료, M 정보, allowSettings면 2·3 조준점
+// Q 종료, R 네트워크 준비/해제, M 정보, allowSettings면 2·3 조준점
 void handleCommonKeys(App& app, bool allowSettings);
 
 // 방·표적·보스·파편·총 (bossFlash 0~1)
