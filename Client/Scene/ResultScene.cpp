@@ -32,7 +32,8 @@ void ResultScene::render(App& app) {
     r.begin2D();
 
     const float cx = r.width() / 2.0f, cy = r.height() / 2.0f;
-    const float pw = 520.0f, ph = 300.0f;
+    const bool net = app.net() != nullptr;
+    const float pw = 520.0f, ph = net ? 440.0f : 300.0f;
     const float left = cx - pw / 2.0f;
     scene::drawPanel(app, left, cy - ph / 2.0f, pw, ph, 0.7f);
 
@@ -56,6 +57,26 @@ void ResultScene::render(App& app) {
         r.drawText(left + 360.0f, y, played ? scene::format("%d", s.roundScore[rr]) : std::string("-"),
                    played ? palette::kWhite : palette::kGray);
         y -= 30.0f;
+    }
+
+    // 개인 기여도·MVP (네트워크 모드). 계산은 서버 World::contribution·mvpSlot과 같다
+    if (net) {
+        y -= 10.0f;
+        int mvp = -1, best = 0;
+        for (int i = 0; i < MAX_PLAYERS; ++i) {
+            if (s.players[i].joined && s.players[i].hits > best) { best = s.players[i].hits; mvp = i; }
+        }
+        for (int i = 0; i < MAX_PLAYERS; ++i) {
+            const PlayerState& p = s.players[i];
+            if (!p.joined) continue;
+            const float pct = s.score > 0 ? 100.0f * p.hits / s.score : 0.0f;
+            const bool me = app.net()->slot() == i;
+            r.drawText(left + 70.0f, y, scene::format("P%d  %s%s", i + 1, p.nickname.c_str(), me ? " (YOU)" : ""),
+                       me ? palette::kYellow : palette::kGray);
+            r.drawText(left + 300.0f, y, scene::format("%d  (%.0f%%)", p.hits, pct), palette::kWhite);
+            if (i == mvp) r.drawText(left + 430.0f, y, "MVP", palette::kYellow);
+            y -= 30.0f;
+        }
     }
 
     y -= 15.0f;

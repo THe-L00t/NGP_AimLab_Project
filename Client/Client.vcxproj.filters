@@ -114,6 +114,9 @@
     <ClInclude Include="..\Common\Net\SendPacket.h">
       <Filter>Common\Net</Filter>
     </ClInclude>
+    <ClInclude Include="..\Common\Net\SocketOption.h">
+      <Filter>Common\Net</Filter>
+    </ClInclude>
     <ClInclude Include="Core\App.h">
       <Filter>Core</Filter>
     </ClInclude>

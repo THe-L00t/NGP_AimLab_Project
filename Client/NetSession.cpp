@@ -4,6 +4,7 @@
 #include "NetSession.h"
 #include "Net/RecvPacket.h"
 #include "Net/SendPacket.h"
+#include "Net/SocketOption.h"
 #include <cmath>
 #include <cstring>
 #include <iostream>
@@ -261,8 +262,8 @@ void NetSession::RecvThread() {
         state_ = State::Failed;
         return;
     }
-    BOOL noDelay = TRUE;
-    setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
+    // Nagle: 테스트 설정에서만 끈다 (Net/SocketOption.h)
+    ApplyNoDelay(s);
 
     // 서버가 말없이 사라져도 끊김으로 감지 (이태형 12/2). 서버와 같은 값: 5초 조용하면 1초 간격으로 확인
     BOOL keepAlive = TRUE;

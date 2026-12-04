@@ -11,6 +11,7 @@ void GameLoop() {
         std::chrono::duration<double>(1.0 / 30.0));
     auto nextTick = Clock::now();
     std::vector<Input> inputs;
+    std::vector<S2C_EventsPacket> events;
 
     while (true) {
         nextTick += interval;
@@ -22,7 +23,8 @@ void GameLoop() {
             ProcessPacket(input.slot, input.packet);
         }
         g_world.tick(dt);
-        BroadcastState();
+        BuildEvents(events);   // 이번 틱 사건 (명중·처치·보스): 빠지면 클라 효과가 안 나온다
+        BroadcastState(events);
     }
 }
 
