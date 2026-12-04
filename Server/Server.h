@@ -14,7 +14,6 @@ struct Client {
     SOCKET      sock = INVALID_SOCKET;
     int         slot = -1;
     std::thread thread;   // ClientThread
-    uint32_t    id = 0;   // 연결 번호 (접속마다 새로 매긴다)
 };
 
 // 칸 번호 = 자리 번호, 빈 칸은 nullptr
@@ -28,11 +27,10 @@ void AcceptLoop();
 // 서버 내부 끊김 알림 (PacketType에 0은 없다)
 constexpr uint8_t PKT_DISCONNECT = 0;
 
-// 입력 큐 항목: 보낸 자리 + 패킷
+// 입력 큐 항목: 보낸 자리 + 패킷 (끊김 알림 포함)
 struct Input {
     int    slot = -1;
     Packet packet{};
-    uint32_t seq = 0;   // 도착 순서 (PushInput이 매긴다)
 };
 
 void PushInput(const Input& input);       // inputMutex
@@ -44,4 +42,4 @@ void ClientThread(Client* client);
 
 // ---- 안병규 (GameLoop.cpp) ----
 void GameLoop();
-void BroadcastState(const std::vector<S2C_EventsPacket>& events = {});
+void BroadcastState();

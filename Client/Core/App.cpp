@@ -12,16 +12,16 @@ App* App::s_app = nullptr;
 namespace {
 constexpr int kInitialWidth = 1200;
 constexpr int kInitialHeight = 800;
-constexpr int kFrameMs = 16;   // 약 60fps
+constexpr int kFrameMs = 16;   // 화면 약 60FPS (서버 진행·전송은 30Hz 그대로)
 }
 
 int App::run(int argc, char** argv) {
     s_app = this;
 
-    // AimLab.exe <서버 IP> <별명>, 인수가 없으면 1인 모드
+    // AimLab.exe <서버 IP> [별명], 인수가 없으면 1인 모드. 별명은 로그인 화면에 미리 채운다
     if (argc >= 2) {
-        const std::string nickname = argc >= 3 ? argv[2] : "Player";
-        net_ = std::make_unique<NetSession>(nickname);
+        const std::string nickname = argc >= 3 ? argv[2] : "";
+        net_ = std::make_unique<NetSession>(nickname, camera_);
         net_->StartNetwork(argv[1], SERVER_PORT);
     }
 
@@ -46,7 +46,7 @@ int App::run(int argc, char** argv) {
     input_.setMouseLook(true);
 
     world_.joinPlayer(0);
-    camera_.setPosition(aim::eyePosition());
+    camera_.setPosition(aim::seatEye(0));
     scenes_.change(std::make_unique<TitleScene>());
 
     glutDisplayFunc(displayCallback);
@@ -112,7 +112,7 @@ void App::frame() {
     }
 
     // 네트워크 모드는 받은 패킷만 반영하고 클라 World를 진행하지 않는다
-    if (net_) net_->update(dt);
+    if (net_) net_->ProcessServerPacket();
     else session_.update(dt);
     handleEvents();
     debris_.update(dt, cfg::kRoomFloorY);

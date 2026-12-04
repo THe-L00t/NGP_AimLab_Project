@@ -117,6 +117,14 @@ void Renderer::drawGunFirstPerson(const glm::vec3& color) {
     gun_.mesh().draw();
 }
 
+void Renderer::drawGunWorld(const glm::mat4& eyeToWorld, const glm::vec3& tint) {
+    useLit(view_, kLightPos, camPos_);
+    lit_.setMat4("model", eyeToWorld * gun_.viewTransform());
+    applyGunMaterial(tint);
+    gun_.mesh().draw();
+    lit_.setInt("useTexture", 0);
+}
+
 void Renderer::drawUnlit(const Mesh& mesh, const glm::mat4& mvp, const glm::vec4& color) {
     unlit_.use();
     unlit_.setMat4("uMVP", mvp);

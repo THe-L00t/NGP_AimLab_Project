@@ -37,6 +37,7 @@ bool InputManager::keyReleased(unsigned char key) const { return released_[norma
 
 void InputManager::onKeyDown(unsigned char key, int, int) {
     if (!s_instance) return;
+    s_instance->typed_ += static_cast<char>(key);   // 글자 입력용 (닉네임)
     const unsigned char k = normalize(key);
     if (!s_instance->down_[k]) s_instance->pressed_[k] = true;   // 키 반복 제외
     s_instance->down_[k] = true;
@@ -117,4 +118,5 @@ void InputManager::endFrame() {
     for (int i = 0; i < 256; ++i) pressed_[i] = released_[i] = false;
     for (int i = 0; i < 3; ++i) mPressed_[i] = mReleased_[i] = false;
     delta_ = glm::vec2(0.0f);
+    typed_.clear();
 }

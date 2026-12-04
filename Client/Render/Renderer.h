@@ -23,6 +23,8 @@ public:
     void drawSphere(const glm::vec3& center, float radius, const glm::vec3& color);
     void drawCube(const glm::mat4& model, const glm::vec3& color);
     void drawGunFirstPerson(const glm::vec3& color);
+    // 다른 사람 총: eyeToWorld = 그 사람 눈 좌표계 → 월드
+    void drawGunWorld(const glm::mat4& eyeToWorld, const glm::vec3& tint);
     // 카메라를 향하는 진행 바, fill 0~1
     void drawBar3D(const glm::vec3& pos, float width, float height, float fill, const glm::vec3& color);
 

@@ -10,7 +10,7 @@ public:
     explicit LocalSession(World& world);
 
     const Snapshot& snapshot() const override { return snapshot_; }
-    void update(float dt) override;
+    void update(float dt);
     void drainEvents(std::vector<GameEvent>& out) override;
 
 private:

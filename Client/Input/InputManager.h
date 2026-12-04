@@ -1,6 +1,7 @@
 #pragma once
 // GLUT 입력 콜백을 받아 상태로 모아 둔다. 씬은 매 프레임 조회만 한다.
 #include <glm/glm.hpp>
+#include <string>
 
 enum class MouseButton { Left = 0, Middle = 1, Right = 2 };
 
@@ -15,6 +16,7 @@ public:
     bool keyDown(unsigned char key) const;
     bool keyPressed(unsigned char key) const;    // 이번 프레임에 새로 눌림
     bool keyReleased(unsigned char key) const;
+    const std::string& typedText() const { return typed_; }   // 이번 프레임에 친 글자 그대로 (대소문자·키 반복 포함)
 
     // 마우스
     bool mouseDown(MouseButton b) const { return mDown_[(int)b]; }
@@ -42,6 +44,7 @@ private:
     bool down_[256] = {};
     bool pressed_[256] = {};
     bool released_[256] = {};
+    std::string typed_;
     bool mDown_[3] = {};
     bool mPressed_[3] = {};
     bool mReleased_[3] = {};

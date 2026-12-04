@@ -6,19 +6,21 @@
 constexpr uint16_t SERVER_PORT = 9000;
 
 constexpr int MAX_PLAYERS = 3;
-constexpr int NAME_SIZE   = 16;
+constexpr int NAME_SIZE   = 16;   // 닉네임 최대 12자 + 널
 constexpr int ROUND_COUNT = 3;
-constexpr int MAX_TARGETS = 8;
-constexpr int MAX_EVENTS  = 16;
+constexpr int MAX_TARGETS = 8;    // 동시에 떠 있는 표적 최대 (Tracking 3명 기준)
+constexpr int MAX_EVENTS  = 16;   // 한 패킷에 담는 사건 최대
 constexpr int MAX_PACKET_SIZE = 512;
 
 enum PacketType : uint8_t {
+    // 클라이언트 → 서버
     C2S_LOGIN = 1,
     C2S_READY,
     C2S_AIM,
     C2S_FIRE,
     C2S_TRIGGER,
 
+    // 서버 → 클라이언트
     S2C_LOGIN_RESULT = 101,
     S2C_SNAPSHOT,
     S2C_EVENTS,
@@ -26,47 +28,54 @@ enum PacketType : uint8_t {
 
 #pragma pack(push, 1)
 
+// 공통 헤더: 모든 패킷 맨 앞에 붙어 패킷의 크기와 종류를 알려 준다
 struct PacketHeader {
-    uint16_t size;   // 헤더 포함 전체 크기
+    uint16_t size;   // 헤더 포함 패킷 전체 크기
     uint8_t  type;   // PacketType
 };
 
 // ---- 클라 → 서버 ----
 
+// 로그인 요청
 struct C2S_LoginPacket {
     PacketHeader header;
     char         nickname[NAME_SIZE];
 };
 
+// 준비 변경
 struct C2S_ReadyPacket {
     PacketHeader header;
-    uint8_t      ready;
+    uint8_t      ready;   // 1 = 준비, 0 = 해제
 };
 
+// 시선 갱신
 struct C2S_AimPacket {
     PacketHeader header;
-    float        yaw;
-    float        pitch;
+    float        yaw;     // 좌우 각도 (도)
+    float        pitch;   // 위아래 각도 (도)
 };
 
+// 발사
 struct C2S_FirePacket {
     PacketHeader header;
     float        yaw;    // 쏜 순간의 시선
     float        pitch;
 };
 
+// 누르기 상태
 struct C2S_TriggerPacket {
     PacketHeader header;
-    uint8_t      held;
+    uint8_t      held;   // 1 = 누름, 0 = 뗌
     float        yaw;
     float        pitch;
 };
 
 // ---- 서버 → 클라 ----
 
+// 로그인 결과
 struct S2C_LoginResultPacket {
     PacketHeader header;
-    int8_t       slot;   // 0~2, 실패 -1
+    int8_t       slot;   // 자리 번호 0~2, 실패하면 -1 (자리 없음 · 게임 중)
 };
 
 struct PlayerData {
@@ -76,7 +85,7 @@ struct PlayerData {
     float    yaw;
     float    pitch;
     uint8_t  trigger;
-    uint8_t  fireCount;   // 쏜 횟수 (255 다음 0)
+    uint8_t  fireCount;   // 예비 (스냅샷 421 B 유지)
     uint16_t hits;
     uint16_t roundHits[ROUND_COUNT];
 };
@@ -100,27 +109,28 @@ struct TargetData {
     uint8_t aimedMask;   // 조준 중인 자리 비트
 };
 
+// 스냅샷
 struct S2C_SnapshotPacket {
     PacketHeader header;
-    uint8_t      phase;
-    uint8_t      roundIndex;
-    uint8_t      requiredPlayers;
-    float        phaseTimeLeft;
-    uint16_t     teamScore;
+    uint8_t      phase;               // Phase
+    uint8_t      roundIndex;          // 0~2
+    uint8_t      requiredPlayers;     // 모두 준비해야 할 인원
+    float        phaseTimeLeft;       // 현재 단계 남은 시간 (초)
+    uint16_t     teamScore;           // 팀 점수 (전체)
     uint16_t     roundTeamScore[ROUND_COUNT];
-    uint16_t     trackingRemaining;
-    uint16_t     roundGoal;
-    uint8_t      roundCleared;
-    int8_t       failedRound;   // -1 = 없음
+    uint16_t     trackingRemaining;   // Tracking 남은 처치 수
+    uint16_t     roundGoal;           // 통과 점수
+    uint8_t      roundCleared;        // 목표를 넘겼나
+    int8_t       failedRound;         // 실패한 라운드 (-1 = 없음)
     PlayerData   players[MAX_PLAYERS];
     BossData     boss;
-    uint8_t      targetCount;
+    uint8_t      targetCount;         // targets 중 쓰는 개수
     TargetData   targets[MAX_TARGETS];
 };
 
 struct EventData {
     uint8_t kind;   // EventKind
-    int8_t  slot;   // 일으킨 자리, -1 = 없음
+    int8_t  slot;   // 예비 (-1)
     float   x, y, z;
 };
 
@@ -158,9 +168,3 @@ static_assert(offsetof(S2C_EventsPacket, events) == 4, "S2C_EventsPacket events�
 static_assert(sizeof(S2C_EventsPacket) == 4 + MAX_EVENTS * sizeof(EventData), "S2C_EventsPacket 최대 228B");
 static_assert(MAX_EVENTS <= UINT8_MAX, "count(uint8)에 MAX_EVENTS가 들어가야 한다");
 static_assert(sizeof(Packet) == MAX_PACKET_SIZE, "Packet 512B");
-
-// 예: MakeHeader<C2S_AimPacket>(C2S_AIM)
-template <typename T>
-inline PacketHeader MakeHeader(PacketType type) {
-    return PacketHeader{ static_cast<uint16_t>(sizeof(T)), static_cast<uint8_t>(type) };
-}

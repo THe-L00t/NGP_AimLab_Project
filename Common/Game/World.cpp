@@ -104,7 +104,7 @@ void World::fire() {
 void World::fire(int slot) {
     if (!isPlayerJoined(slot) || phase_ != Phase::RoundPlaying) return;
 
-    const glm::vec3 origin = aim::eyePosition();
+    const glm::vec3 origin = aim::seatEye(slot);   // 쏜 사람 자리에서
     const glm::vec3 dir = aimDirection(slot);
 
     switch (round()) {
@@ -321,7 +321,7 @@ void World::updateTracking(float dt) {
     int aimed[kMaxPlayers];
     for (int slot = 0; slot < kMaxPlayers; ++slot) {
         aimed[slot] = isPlayerJoined(slot) && playerInputs_[slot].triggerHeld
-            ? pickTarget(aim::eyePosition(), aimDirection(slot)) : -1;
+            ? pickTarget(aim::seatEye(slot), aimDirection(slot)) : -1;
     }
 
     for (size_t i = 0; i < targets_.size(); ++i) {
@@ -394,7 +394,7 @@ void World::updateBoss(float dt) {
         float t = 0.0f;
         for (int slot = 0; slot < kMaxPlayers; ++slot) {
             shieldTracked_ = shieldTracked_ || (isPlayerJoined(slot) && playerInputs_[slot].triggerHeld &&
-                aim::raySphere(aim::eyePosition(), aimDirection(slot), boss_.pos, boss_.radius, t));
+                aim::raySphere(aim::seatEye(slot), aimDirection(slot), boss_.pos, boss_.radius, t));
         }
         if (shieldTracked_) boss_.shieldHold += dt;
         else boss_.shieldHold = std::max(0.0f, boss_.shieldHold - cfg::kBossShieldDecay * dt);

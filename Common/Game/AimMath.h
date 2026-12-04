@@ -35,9 +35,11 @@ inline bool raySphere(const glm::vec3& origin, const glm::vec3& dir,
     return t >= 0.0f;
 }
 
-// 자리 0의 눈 위치 (맵 중앙의 -X 쪽)
-inline glm::vec3 eyePosition() {
-    return glm::vec3(-cfg::kEyeDistance, cfg::kEyeHeight, 0.0f);
+// 자리별 눈 위치: 맵 중앙을 둘러싼 원 위 정삼각형 꼭짓점 (자리 0 = -X 쪽, 120°씩)
+// 서버 명중 판정과 클라 시점이 같은 값을 쓴다
+inline glm::vec3 seatEye(int slot) {
+    const float angle = glm::radians(180.0f + 120.0f * static_cast<float>(slot));
+    return glm::vec3(std::cos(angle) * cfg::kEyeDistance, cfg::kEyeHeight, std::sin(angle) * cfg::kEyeDistance);
 }
 
 inline glm::vec3 arenaCenter() { return glm::vec3(0.0f, cfg::kArenaCenterY, 0.0f); }
