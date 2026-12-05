@@ -235,6 +235,19 @@ void World::endRound() {
     else enterPhase(Phase::FinalResult, cfg::kFinalResultTime);
 }
 
+// 진행 중인 라운드는 통과로 끝내고, 카운트다운·결과 화면은 남은 시간을 없앤다
+void World::skipPhase() {
+    if (phase_ == Phase::Title) return;
+    if (phase_ == Phase::RoundPlaying) {
+        lastRoundCleared_ = true;
+        clearEntities();
+        if (roundIndex_ < cfg::kRoundCount - 1) enterPhase(Phase::RoundSummary, cfg::kRoundSummaryTime);
+        else enterPhase(Phase::FinalResult, cfg::kFinalResultTime);
+        return;
+    }
+    phaseTime_ = 0.0f;
+}
+
 bool World::goalReached() const {
     switch (round()) {
     case RoundType::GridShot: return roundScore_[roundIndex_] >= roundGoal_;

@@ -369,6 +369,17 @@ void NetSession::SendFire(float yaw, float pitch) {
     }
 }
 
+void NetSession::SendSkip() {
+    if (state_ != State::LoggedIn) return;
+    C2S_SkipPacket packet{ { static_cast<uint16_t>(sizeof(C2S_SkipPacket)), C2S_SKIP } };
+    const SOCKET sock = static_cast<SOCKET>(sock_.load());
+    if (!SendPacket(sock, reinterpret_cast<const char*>(&packet), sizeof(packet))) {
+        state_ = State::Failed;
+        shutdown(sock, SD_BOTH);
+        std::cout << "패킷 전송 실패\n";
+    }
+}
+
 void NetSession::SendTrigger(bool held, float yaw, float pitch) {
     if (state_ != State::LoggedIn || !std::isfinite(yaw) || !std::isfinite(pitch)) return;
     C2S_TriggerPacket packet{ { static_cast<uint16_t>(sizeof(C2S_TriggerPacket)), C2S_TRIGGER }, static_cast<uint8_t>(held), yaw, pitch };

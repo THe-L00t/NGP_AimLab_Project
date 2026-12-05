@@ -33,9 +33,9 @@ constexpr int kGridGoal = 12;
 constexpr float kTrackingDuration = 40.0f;
 constexpr int kTrackingTargets = 6;
 constexpr int kTrackingGoal = 10;
-constexpr float kTrackHoldTime = 2.0f;   // 처치까지 조준 시간
-constexpr float kTrackSpeedMin = 2.0f;
-constexpr float kTrackSpeedMax = 5.0f;
+constexpr float kTrackHoldTime = 1.0f;   // 처치까지 조준 시간
+constexpr float kTrackSpeedMin = 1.0f;
+constexpr float kTrackSpeedMax = 2.5f;
 constexpr float kTrackTurnRate = 0.3f;   // 초당 방향 전환 확률
 
 // 3라운드 Boss

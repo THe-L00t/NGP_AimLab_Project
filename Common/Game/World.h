@@ -54,6 +54,7 @@ public:
     void setTrigger(bool held);
     void setAim(int slot, float yawDeg, float pitchDeg);
     void setTrigger(int slot, bool held);
+    void skipPhase();   // 시연용: 지금 단계를 바로 끝낸다
 
     // 진행
     void tick(float dt);

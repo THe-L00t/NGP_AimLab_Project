@@ -10,10 +10,8 @@
 #include <iostream>
 
 namespace {
-constexpr float kAimMarkerDistance = cfg::kEyeDistance;   // 눈에서 맵 중앙까지
-constexpr float kAimMarkerRadius = 0.15f;
 constexpr float kOtherGunScale = 3.0f;   // 멀리서도 보이게 키운 다른 사람 총
-const glm::vec3 kPlayerColor[MAX_PLAYERS] = {             // 자리별 시선 점 색
+const glm::vec3 kPlayerColor[MAX_PLAYERS] = {             // 자리별 총 색
     { 1.0f, 0.55f, 0.1f }, { 0.4f, 1.0f, 0.3f }, { 0.85f, 0.45f, 1.0f }
 };
 } // namespace
@@ -70,6 +68,14 @@ void handleCommonKeys(App& app, bool allowSettings) {
             net.SendReady(!s.players[slot].ready);
         }
     }
+    // N: 지금 단계 넘기기 (시연용, 진행 중인 라운드는 통과로 본다)
+    if (in.keyPressed('n')) {
+        if (NetSession* net = app.net()) {
+            if (net->snapshot().phase != Phase::Title) net->SendSkip();
+        } else {
+            app.world().skipPhase();
+        }
+    }
     if (in.keyPressed('m')) {
         st.infoTimer = 3.0f;
         std::cout << "조준점: " << st.colorName() << " / " << st.shapeName() << "\n";
@@ -107,7 +113,7 @@ void drawWorld(App& app, float bossFlash) {
         r.drawSphere(boss.pos, boss.radius, color);
     }
 
-    // 다른 플레이어: 자리의 총, 보는 방향의 점 (네트워크 모드, 스냅샷의 yaw·pitch)
+    // 다른 플레이어: 자리의 총 (네트워크 모드, 스냅샷의 yaw·pitch)
     if (const NetSession* net = app.net()) {
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             const PlayerState& p = s.players[i];
@@ -117,7 +123,6 @@ void drawWorld(App& app, float bossFlash) {
             glm::mat4 eyeToWorld = glm::inverse(glm::lookAt(eye, eye + front, glm::vec3(0.0f, 1.0f, 0.0f)));
             eyeToWorld = glm::scale(eyeToWorld, glm::vec3(kOtherGunScale));
             r.drawGunWorld(eyeToWorld, glm::mix(palette::kWhite, kPlayerColor[i], 0.5f));
-            r.drawSphere(eye + front * kAimMarkerDistance, kAimMarkerRadius, kPlayerColor[i]);
         }
     }
 

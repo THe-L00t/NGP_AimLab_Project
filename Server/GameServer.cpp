@@ -86,6 +86,11 @@ void ProcessPacket(int slot, const Packet& packet) {
         break;
     }
 
+    case C2S_SKIP:   // 단계 넘기기 (시연용)
+        std::cout << "[넘기기] 자리 " << slot << "\n";
+        g_world.skipPhase();
+        break;
+
     default:
         std::cout << "[알 수 없는 패킷] 자리 " << slot << " 종류 " << static_cast<int>(type) << "\n";
         break;

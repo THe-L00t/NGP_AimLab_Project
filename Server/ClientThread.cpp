@@ -19,6 +19,7 @@ void ClientThread(Client* client) {
         case C2S_AIM:     expected = sizeof(C2S_AimPacket);     break;
         case C2S_FIRE:    expected = sizeof(C2S_FirePacket);    break;
         case C2S_TRIGGER: expected = sizeof(C2S_TriggerPacket); break;
+        case C2S_SKIP:    expected = sizeof(C2S_SkipPacket);    break;
         }
         if (packet.header.size != expected) {
             std::cout << "[잘못된 패킷] 자리 " << slot << " 종류 " << int(packet.header.type)

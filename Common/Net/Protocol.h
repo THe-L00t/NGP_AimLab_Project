@@ -19,6 +19,7 @@ enum PacketType : uint8_t {
     C2S_AIM,
     C2S_FIRE,
     C2S_TRIGGER,
+    C2S_SKIP,     // 단계 넘기기 (시연용)
 
     // 서버 → 클라이언트
     S2C_LOGIN_RESULT = 101,
@@ -68,6 +69,11 @@ struct C2S_TriggerPacket {
     uint8_t      held;   // 1 = 누름, 0 = 뗌
     float        yaw;
     float        pitch;
+};
+
+// 단계 넘기기 (시연용, 본문 없음)
+struct C2S_SkipPacket {
+    PacketHeader header;
 };
 
 // ---- 서버 → 클라 ----
@@ -155,6 +161,7 @@ static_assert(sizeof(C2S_ReadyPacket) == 4, "C2S_ReadyPacket 4B");
 static_assert(sizeof(C2S_AimPacket) == 11, "C2S_AimPacket 11B");
 static_assert(sizeof(C2S_FirePacket) == 11, "C2S_FirePacket 11B");
 static_assert(sizeof(C2S_TriggerPacket) == 12, "C2S_TriggerPacket 12B");
+static_assert(sizeof(C2S_SkipPacket) == 3, "C2S_SkipPacket 3B");
 static_assert(sizeof(S2C_LoginResultPacket) == 4, "S2C_LoginResultPacket 4B");
 static_assert(sizeof(PlayerData) == 36, "PlayerData 36B");
 static_assert(sizeof(BossData) == 24, "BossData 24B");

@@ -38,6 +38,7 @@ public:
     void SendAim(float yaw, float pitch);
     void SendFire(float yaw, float pitch);
     void SendTrigger(bool held, float yaw, float pitch);
+    void SendSkip();   // N: 단계 넘기기 (시연용)
 
 private:
     std::string nickname_;

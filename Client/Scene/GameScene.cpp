@@ -15,7 +15,7 @@ namespace {
 const char* roundDescription(RoundType r) {
     switch (r) {
     case RoundType::GridShot: return "Click the targets as fast as you can";
-    case RoundType::Tracking: return "Hold left mouse on a moving target for 2 seconds";
+    case RoundType::Tracking: return "Hold left mouse on a moving target for 1 second";
     case RoundType::Boss:     return "Shoot the boss. When it shields up, hold left mouse on it";
     }
     return "";
