@@ -18,7 +18,7 @@ void ProcessPacket(int slot, const Packet& packet) {
 
     switch (type) {
     case PKT_DISCONNECT:   // 끊김 알림 → 연결 정리
-        // 알림은 연결마다 ClientThread가 마지막에 한 번만 넣으므로 그 자리의 지금 연결이다
+        // 연결마다 마지막에 한 번만 들어오는 알림
         RemoveClient(slot);
         break;
 
@@ -29,7 +29,7 @@ void ProcessPacket(int slot, const Packet& packet) {
             break;
         }
 
-        // 실패면 slot -1 (이태형 입장 거부 11/26). 클라는 받으면 연결을 닫는다
+        // 실패면 slot -1 (입장 거부: 이태형). 클라는 받으면 연결을 닫는다
         S2C_LoginResultPacket result{ { static_cast<uint16_t>(sizeof(S2C_LoginResultPacket)), S2C_LOGIN_RESULT }, -1 };
         if (g_world.phase() != Phase::Title) {   // 게임 중에는 입장 불가
             std::cout << "[로그인 실패] 자리 " << slot << " 게임 중\n";
@@ -56,19 +56,19 @@ void ProcessPacket(int slot, const Packet& packet) {
         break;
     }
 
-    case C2S_READY: {   // 준비 반영 (안병규 11/12)
+    case C2S_READY: {   // 준비 반영 (안병규)
         const auto& p = reinterpret_cast<const C2S_ReadyPacket&>(packet);
         if (p.ready <= 1) g_world.setReady(slot, p.ready != 0);
         break;
     }
 
-    case C2S_AIM: {   // 시선 반영 (안병규 11/17)
+    case C2S_AIM: {   // 시선 반영 (안병규)
         const auto& p = reinterpret_cast<const C2S_AimPacket&>(packet);
         if (std::isfinite(p.yaw) && std::isfinite(p.pitch)) g_world.setAim(slot, p.yaw, p.pitch);
         break;
     }
 
-    case C2S_FIRE: {   // 발사 판정·먼저 맞힌 점수 (안병규 11/19)
+    case C2S_FIRE: {   // 발사 판정·먼저 맞힌 점수 (안병규)
         const auto& p = reinterpret_cast<const C2S_FirePacket&>(packet);
         if (std::isfinite(p.yaw) && std::isfinite(p.pitch)) {
             g_world.setAim(slot, p.yaw, p.pitch);
@@ -77,7 +77,7 @@ void ProcessPacket(int slot, const Packet& packet) {
         break;
     }
 
-    case C2S_TRIGGER: {   // 누르기 반영: Tracking·보호막 (안병규 11/23)
+    case C2S_TRIGGER: {   // 누르기 반영: Tracking·보호막 (안병규)
         const auto& p = reinterpret_cast<const C2S_TriggerPacket&>(packet);
         if (p.held <= 1 && std::isfinite(p.yaw) && std::isfinite(p.pitch)) {
             g_world.setAim(slot, p.yaw, p.pitch);
@@ -112,7 +112,7 @@ void RemoveClient(int slot) {
     closesocket(c->sock);   // 막힌 recv가 풀려 ClientThread가 끝난다
     if (c->thread.joinable()) c->thread.join();
 
-    // 스레드가 끝난 뒤 자리를 비운다: 이 연결이 넣은 입력은 끊김 알림 앞에서 모두 처리됐다
+    // 스레드가 끝난 뒤 자리를 비운다
     std::unique_ptr<Client> client;
     clientsMutex.lock();
     client = std::move(g_clients[slot]);

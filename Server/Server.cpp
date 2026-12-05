@@ -68,19 +68,22 @@ void AcceptLoop() {
             setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
         }
 
-        // 상대가 말없이 사라져도 끊김으로 감지. 기본 2시간 → 5초 조용하면 1초 간격으로 확인
+        // 말없이 끊겨도 감지: 5초 조용하면 1초 간격으로 확인
         BOOL keepAlive = TRUE;
         setsockopt(sock, SOL_SOCKET, SO_KEEPALIVE, reinterpret_cast<const char*>(&keepAlive), sizeof(keepAlive));
         tcp_keepalive ka{ 1, 5000, 1000 };   // 켜기, 첫 확인까지(ms), 확인 간격(ms)
         DWORD bytes = 0;
         WSAIoctl(sock, SIO_KEEPALIVE_VALS, &ka, sizeof(ka), nullptr, 0, &bytes, nullptr, nullptr);
 
+        // 끊긴 클라에 보내기가 막혀 GameLoop가 멈추지 않게 (제한 시간 넘으면 실패)
+        DWORD sendTimeout = SEND_TIMEOUT_MS;
+        setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&sendTimeout), sizeof(sendTimeout));
+
         char ip[INET_ADDRSTRLEN] = {};
         inet_ntop(AF_INET, &addr.sin_addr, ip, sizeof(ip));
         const int port = ntohs(addr.sin_port);
 
-        // 빈 자리에 넣고 수신 스레드도 잠금 안에서 시작한다
-        // (목록에 넣은 Client는 GameLoop의 RemoveClient도 만지므로 잠금 밖에서 고치지 않는다)
+        // 빈 자리에 넣고 수신 스레드도 잠금 안에서 시작 (RemoveClient와 겹치지 않게)
         Client* client = nullptr;
         int slot = -1;
         clientsMutex.lock();
@@ -97,8 +100,7 @@ void AcceptLoop() {
         clientsMutex.unlock();
 
         if (!client) {
-            // 자리 없음: 받을 ClientThread가 없으므로 로그인을 기다리지 않고 바로 실패(-1)를 보내고 닫는다
-            // (Main은 접속만 받는다. 클라는 접속한 뒤 Enter를 눌러야 로그인을 보내므로 보낸 패킷 없이 닫힌다)
+            // 자리 없음: 받을 ClientThread가 없으므로 바로 실패(-1)를 보내고 닫는다
             S2C_LoginResultPacket result{ { static_cast<uint16_t>(sizeof(S2C_LoginResultPacket)), S2C_LOGIN_RESULT }, -1 };
             SendPacket(sock, reinterpret_cast<const char*>(&result), sizeof(result));
             closesocket(sock);

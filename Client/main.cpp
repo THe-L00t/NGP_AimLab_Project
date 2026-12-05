@@ -2,7 +2,7 @@
 #include "Core/App.h"
 #include <iostream>
 
-// 실행: AimLab.exe [서버 IP] [별명]
+// 실행: AimLabClient.exe [서버 IP] [별명]
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
 

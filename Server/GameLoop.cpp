@@ -1,4 +1,4 @@
-﻿// 안병규 담당 파일 (11/13 GameLoop)
+﻿// 안병규 담당 파일 (GameLoop)
 #include "GameServer.h"
 #include <algorithm>
 #include <chrono>
@@ -42,7 +42,7 @@ void GameLoop() {
     }
 }
 
-// 스냅샷·사건 패킷을 입장한 모두에게 보낸다. 보내기에 실패한 자리는 끊김으로 정리한다
+// 스냅샷·사건 패킷을 입장한 모두에게 보낸다
 void BroadcastState() {
     // 스냅샷: World 상태 → S2C_SNAPSHOT
     S2C_SnapshotPacket snapshot{};
@@ -116,7 +116,7 @@ void BroadcastState() {
     }
     snapshot.targetCount = static_cast<uint8_t>(targetCount);
 
-    // 사건: 이번 틱 World 사건 → S2C_EVENTS. MAX_EVENTS개를 넘으면 여러 패킷으로 나누고, count개만 보낸다
+    // 사건 → S2C_EVENTS: MAX_EVENTS개씩 나눠 count개만 보낸다
     static_assert(static_cast<int>(EventKind::BossShieldBroken) <= UINT8_MAX, "EventKind는 EventData::kind(uint8)에 담겨야 한다");
     std::vector<GameEvent> worldEvents;
     g_world.drainEvents(worldEvents);
@@ -139,7 +139,7 @@ void BroadcastState() {
         events.push_back(p);
     }
 
-    // 보낼 소켓: 잠금 안에서는 소켓만 꺼내고 보내기는 밖에서 한다
+    // 잠금 안에서는 소켓만 꺼내고 보내기는 밖에서
     SOCKET socks[MAX_PLAYERS];
     clientsMutex.lock();
     for (int slot = 0; slot < MAX_PLAYERS; ++slot) socks[slot] = g_clients[slot] ? g_clients[slot]->sock : INVALID_SOCKET;
@@ -152,7 +152,7 @@ void BroadcastState() {
             if (!sent) break;
             sent = SendPacket(socks[slot], reinterpret_cast<const char*>(&packet), packet.header.size);
         }
-        if (!sent) {   // 전송 실패 → 소켓을 막아 ClientThread가 끊김 알림을 넣게 한다 (정리는 ProcessPacket → RemoveClient)
+        if (!sent) {   // 전송 실패 → shutdown, ClientThread가 끊김 알림을 넣는다
             shutdown(socks[slot], SD_BOTH);
         }
     }

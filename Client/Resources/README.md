@@ -10,7 +10,7 @@
 
 - 지금 들어 있는 총은 Meshy AI로 만든 권총(`Meshy_AI_가장_기본이_되는_권총_20251205_texture_remesh_tri`)이다.
   파일 이름만 `Gun.*`로 바꾸고, OBJ의 `mtllib`와 MTL의 `map_Kd`를 새 이름으로 고쳤다.
-- 크기·방향은 `AimLab/Render/GunModel.cpp`가 자동으로 맞춘다. 다른 모델로 바꿔도 그대로 쓸 수 있다.
+- 크기·방향은 `Client/Render/GunModel.cpp`가 자동으로 맞춘다. 다른 모델로 바꿔도 그대로 쓸 수 있다.
   - Y가 위, X·Z 중 긴 축이 총열, 아래쪽(손잡이)이 몰린 반대쪽이 총구라고 보고 총구를 화면 정면으로 돌린다.
   - 화면에서의 크기·위치는 같은 파일의 `kGunLength`, `kGunPosition`으로 조정한다.
 - 총은 텍스처 색 그대로 그린다.

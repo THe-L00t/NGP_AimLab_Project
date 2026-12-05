@@ -17,7 +17,7 @@ void drawLobby(App& app, const std::string& name, bool loginSent) {
     const float cx = r.width() / 2.0f;
     const float cy = r.height() / 2.0f;
 
-    // 로그인 화면: 서버 접속 → 닉네임 입력 → Enter로 입장 요청, 실패하면 안내 후 다시 입력
+    // 로그인 화면
     const NetSession::State st = net.state();
     if (st == NetSession::State::Connecting || (st == NetSession::State::Connected && loginSent)) {
         r.drawTextCentered(cx, cy + 72.0f, st == NetSession::State::Connecting ? "Connecting to server..." : "Joining...",
@@ -92,8 +92,7 @@ void TitleScene::update(App& app, float) {
     }
 }
 
-// 로그인 화면 (이태형 11/25 재접속 포함): 닉네임 입력, Enter로 입장 요청
-// 입장 실패·끊김이면 Enter로 같은 서버에 다시 접속한 뒤 입장 요청한다
+// 로그인 화면 (재접속: 이태형): 닉네임 입력 → Enter로 입장 요청, 실패·끊김이면 Enter로 재접속
 void TitleScene::updateLogin(App& app) {
     NetSession& net = *app.net();
     const NetSession::State st = net.state();

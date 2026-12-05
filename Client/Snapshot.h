@@ -1,5 +1,5 @@
 ﻿#pragma once
-// 화면이 그릴 게임 상태 (S2C_SNAPSHOT 반영은 이태형 11/16)
+// 화면이 그릴 게임 상태 (S2C_SNAPSHOT 반영: 이태형)
 #include "Game/GameConfig.h"
 #include "Game/GameTypes.h"
 #include "Net/Protocol.h"

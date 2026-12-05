@@ -18,7 +18,7 @@ constexpr int kFrameMs = 16;   // 화면 약 60FPS (서버 진행·전송은 30H
 int App::run(int argc, char** argv) {
     s_app = this;
 
-    // AimLab.exe <서버 IP> [별명], 인수가 없으면 1인 모드. 별명은 로그인 화면에 미리 채운다
+    // AimLabClient.exe <서버 IP> [별명], 인수가 없으면 1인 모드. 별명은 로그인 화면에 미리 채운다
     if (argc >= 2) {
         const std::string nickname = argc >= 3 ? argv[2] : "";
         net_ = std::make_unique<NetSession>(nickname, camera_);

@@ -16,7 +16,7 @@ public:
     bool keyDown(unsigned char key) const;
     bool keyPressed(unsigned char key) const;    // 이번 프레임에 새로 눌림
     bool keyReleased(unsigned char key) const;
-    const std::string& typedText() const { return typed_; }   // 이번 프레임에 친 글자 그대로 (대소문자·키 반복 포함)
+    const std::string& typedText() const { return typed_; }   // 이번 프레임에 친 글자
 
     // 마우스
     bool mouseDown(MouseButton b) const { return mDown_[(int)b]; }

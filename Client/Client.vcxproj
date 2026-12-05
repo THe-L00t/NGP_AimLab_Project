@@ -14,8 +14,8 @@
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{7dba434d-c0f5-4e91-9e2f-186e08bd77ea}</ProjectGuid>
-    <RootNamespace>AimLab</RootNamespace>
-    <ProjectName>AimLab</ProjectName>
+    <RootNamespace>AimLabClient</RootNamespace>
+    <ProjectName>AimLabClient</ProjectName>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
     <!-- 사용자 전체 vcpkg 연동이 끼어들지 않게 끈다 (라이브러리는 External/만 사용) -->
     <VcpkgEnabled>false</VcpkgEnabled>

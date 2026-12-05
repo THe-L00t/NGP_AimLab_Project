@@ -13,8 +13,7 @@
 #pragma comment(lib, "ws2_32.lib")
 
 namespace {
-// RecvThread가 패킷 큐에 넣는 접속 상태 표시 (PacketType에 0은 없다). 본문 첫 바이트가 종류
-// 상태는 Main만 바꾸고 RecvThread는 큐에 넣기만 한다 (동기화 표: 클라 패킷 큐)
+// RecvThread가 패킷 큐에 넣는 접속 상태 표시 (종류 0, 본문 첫 바이트). 상태는 Main만 바꾼다
 constexpr uint8_t kNetNotice = 0;
 enum NoticeKind : uint8_t { kConnected, kConnectFailed, kRecvEnded };
 
@@ -36,8 +35,7 @@ void NetSession::drainEvents(std::vector<GameEvent>& out) {
     events_.clear();
 }
 
-// 매 프레임 (Main): RecvThread가 넣어 둔 패킷을 통째로 꺼내 종류별로 반영한다
-// Main 스레드에서만 불리므로 snapshot_·events_에는 잠금이 없다 (잠금은 패킷 큐가 맡는다)
+// 매 프레임 (Main): 패킷 큐를 통째로 꺼내 종류별로 반영
 void NetSession::ProcessServerPacket() {
     std::vector<Packet> packets;
     PopPackets(packets);
@@ -64,7 +62,7 @@ void NetSession::ProcessServerPacket() {
             state_ = State::LoggedIn;
             std::cout << "[입장] 자리 " << slot_ << "\n";
 
-            // 내 자리 위치로 시점 설정: 서버 명중 판정도 이 자리에서 쏜 것으로 본다 (aim::seatEye)
+            // 내 자리 위치로 시점 설정 (서버 판정도 자리별)
             {
                 float yaw = 0.0f, pitch = 0.0f;
                 camera_.setPosition(aim::seatEye(slot_));
@@ -74,13 +72,13 @@ void NetSession::ProcessServerPacket() {
             break;
         }
 
-        case S2C_SNAPSHOT: {   // 받은 스냅샷 → snapshot_ (이태형 11/16)
+        case S2C_SNAPSHOT: {   // 받은 스냅샷 → snapshot_ (이태형)
             if (packet.header.size != sizeof(S2C_SnapshotPacket)) {
                 std::cout << "[크기 오류] 스냅샷 " << packet.header.size << "B\n";
                 break;
             }
             const auto& p = reinterpret_cast<const S2C_SnapshotPacket&>(packet);
-            // 화면이 배열 칸 번호로 쓰는 값이 범위 밖이면 통째로 버린다
+            // 범위 밖 값이 든 스냅샷은 버린다
             if (p.phase > static_cast<uint8_t>(Phase::FinalResult) || p.roundIndex >= ROUND_COUNT ||
                 p.failedRound < -1 || p.failedRound >= ROUND_COUNT || p.targetCount > MAX_TARGETS) {
                 std::cout << "[잘못된 스냅샷] 단계 " << int(p.phase) << " 라운드 " << int(p.roundIndex)
@@ -139,7 +137,7 @@ void NetSession::ProcessServerPacket() {
             break;
         }
 
-        case S2C_EVENTS: {   // 받은 사건 → events_ (이태형 11/18). 개수만큼만 오므로 크기는 4 + 개수 × 14
+        case S2C_EVENTS: {   // 받은 사건 → events_ (이태형), 크기 4 + 개수 × 14
             constexpr size_t kHeadSize = sizeof(PacketHeader) + 1;   // 헤더 + 개수
             const size_t size = packet.header.size;
             const auto& p = reinterpret_cast<const S2C_EventsPacket&>(packet);
@@ -167,7 +165,7 @@ void NetSession::ProcessServerPacket() {
 
         case kNetNotice: {   // RecvThread의 접속 상태 표시
             const uint8_t kind = static_cast<uint8_t>(packet.body[0]);
-            if (kind == kConnected) {   // 서버 접속 → 로그인 화면 (입장 요청은 Main이 Enter로 보낸다)
+            if (kind == kConnected) {   // 서버 접속 → 로그인 화면
                 if (state_ == State::Connecting) state_ = State::Connected;
                 break;
             }
@@ -178,8 +176,7 @@ void NetSession::ProcessServerPacket() {
                 break;
             }
 
-            // 서버와 끊김 (이태형 11/23): 입장 거부처럼 이미 끝낸 접속이면 무시한다
-            // 입장한 뒤 전송이 먼저 실패해 Failed가 된 경우는 끊김으로 본다 (이태형 12/2): 그대로 두면 게임 화면에 멈춘다
+            // 서버와 끊김 (이태형): 이미 끝낸 접속이면 무시, 전송 실패로 Failed가 된 경우도 끊김
             const State current = state_;
             const bool sendFailedAfterJoin = current == State::Failed && slot_ >= 0;
             if (current != State::Connected && current != State::LoggedIn && !sendFailedAfterJoin) break;
@@ -199,8 +196,7 @@ void NetSession::ProcessServerPacket() {
         }
     }
 
-    // 입장 결과 기다리기 (이태형 11/27): 입장 요청을 보냈는데 결과가 오지 않으면
-    // (서버 멈춤·다른 프로그램 등) Joining...에 묶이지 않게 실패로 보고 로그인 화면에서 다시 입장할 수 있게 한다
+    // 입장 결과 기다리기 (이태형): 시간 안에 결과가 없으면 실패
     if (state_ != State::Connected) return;
     if (joinDeadline_ == std::chrono::steady_clock::time_point{}) return;   // 아직 입장 요청 전 (닉네임 입력 중)
     if (std::chrono::steady_clock::now() < joinDeadline_) return;
@@ -209,14 +205,14 @@ void NetSession::ProcessServerPacket() {
     CloseNetwork();   // 늦게 오는 결과는 받지 않는다
 }
 
-// 처음 접속과 재접속(이태형 11/25) 모두 여기서 한다. 이전 접속 정리(CloseNetwork)를 먼저 한다
+// 처음 접속·재접속(이태형) 모두 여기서, 이전 접속 정리 먼저
 bool NetSession::StartNetwork(const char* ip, uint16_t port) {
     const std::string address = ip;   // 재접속 때 ip가 ip_를 가리킬 수 있어 먼저 복사한다
     CloseNetwork();
     aimSent_ = false;
     nextAimSend_ = {};
 
-    // 이전 접속에서 남은 것을 비운다. 이전 RecvThread는 위 CloseNetwork에서 끝났다
+    // 이전 접속에서 남은 것 비우기
     std::vector<Packet> stale;
     PopPackets(stale);   // 꺼내지 않은 끊김 표시가 새 접속에 처리되지 않게
     slot_ = -1;
@@ -261,7 +257,7 @@ void NetSession::RecvThread() {
         setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
     }
 
-    // 서버가 말없이 사라져도 끊김으로 감지 (이태형 12/2). 서버와 같은 값: 5초 조용하면 1초 간격으로 확인
+    // 서버가 말없이 사라져도 감지 (이태형): 5초 조용하면 1초 간격으로 확인
     BOOL keepAlive = TRUE;
     setsockopt(s, SOL_SOCKET, SO_KEEPALIVE, reinterpret_cast<const char*>(&keepAlive), sizeof(keepAlive));
     tcp_keepalive ka{ 1, 5000, 1000 };   // 켜기, 첫 확인까지(ms), 확인 간격(ms)
@@ -291,18 +287,17 @@ void NetSession::RecvThread() {
 
     notify(kConnected);
 
-    // 수신 반복: 패킷 하나씩 받아 패킷 큐에 넣는다 (처리는 Main의 ProcessServerPacket)
+    // 수신 반복: 받은 패킷 → 패킷 큐
     Packet packet;
     while (RecvPacket(s, packet)) {
         PushPacket(packet);
     }
 
-    // 끊김 감지 (이태형 11/23): 서버가 닫았거나 오류. CloseNetwork로 직접 닫은 경우는 알리지 않는다
-    // 패킷 큐 끝에 표시를 넣어, 먼저 받은 패킷(입장 거부 등)부터 처리되게 한다
+    // 끊김 감지 (이태형): 직접 닫은 경우는 알리지 않는다
     if (!closing_) notify(kRecvEnded);
 }
 
-// 보내기 실패는 모두 같게 처리한다: 실패 표시 → 소켓을 막아 RecvThread가 끊김을 알리게 한다
+// 보내기 실패 공통: 실패 표시 → shutdown, RecvThread가 끊김을 알린다
 void NetSession::SendLogin(const char* nickname) {
     const size_t len = std::strlen(nickname);
     if (state_ != State::Connected || len == 0 || len >= NAME_SIZE) return;
